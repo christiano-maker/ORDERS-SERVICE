@@ -1,0 +1,87 @@
+version: "3.8"
+
+services:
+  
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DB_NAME:-order_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASS:-postgres}
+    networks:
+      - brockerx-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-order_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    ports:
+      - "5434:5432"
+    restart: unless-stopped
+
+  krakend:
+    image: devopsfaith/krakend
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    volumes:
+     # - C:\Users\chris\ETS\Projet\orders-service\config\krakend.json:/etc/krakend/krakend.json
+      - ./config/krakend.json:/etc/krakend/krakend.json
+    networks:
+      - brockerx-network
+   
+  kafka:
+    image: apache/kafka:3.5.1
+    container_name: kafka
+    environment:
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_NODE_ID: "1"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_LISTENERS: "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_AUTOCREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: "/var/lib/kafka/data"
+    networks:
+      - brockerx-network
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  orders-api:
+    container_name: orders-api
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - SERVER_PORT=8080
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,metrics,prometheus
+    networks:
+      - brockerx-network
+    expose:
+      - "8080"
+    ports:
+      - "8082:8080"  
+   
+networks:
+  brockerx-network:
+    external: true
+    
+volumes:
+  dbdata:
+  kafka-data:
+

@@ -1,0 +1,83 @@
+{
+  "version": 3,
+  "name": "BrokerX API Gateway",
+  "timeout": "5s",
+  "cache_ttl": "300s",
+  "output_encoding": "json",
+  "port": 8080,
+  "endpoints": [
+    {
+      "endpoint": "/api/register",
+      "method": "POST",
+      "backend": [
+        {
+          "host": ["http://auth-api:8080"],
+          "url_pattern": "/api/register"
+        }
+      ]
+    },
+    {
+      "endpoint": "/store-api/orders",
+      "method": "POST",
+      "backend": [
+        {
+          "url_pattern": "/orders",
+          "host": ["http://store-manager:5000"]
+        }
+      ],
+      "extra_config": {
+        "qos/ratelimit/router": {
+          "max_rate": 500,
+          "every": "1m"
+        }
+      }
+    },
+    {
+      "endpoint": "/api/balance/{username}",
+      "method": "GET",
+      "backend": [
+        {
+          "url_pattern": "/api/balance/{username}",
+          "host": ["http://auth-api:8080"]
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/orders",
+      "method": "POST",
+      "backend": [
+        {
+          "url_pattern": "/api/orders",
+          "host": ["http://orders-api:8080"]
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/executions",
+      "method": "POST",
+      "backend": [
+        {
+          "url_pattern": "/api/executions",
+          "host": ["http://execution-api:8080"]
+        }
+      ]
+    },
+    {
+      "endpoint": "/api/executions/all",
+      "method": "GET",
+      "output_encoding": "no-op",
+      "backend": [
+        {
+          "url_pattern": "/api/executions/all",
+          "host": ["http://execution-api:8080"],
+          
+          "extra_config": {
+            "proxy": {
+              "response_body": "raw"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
